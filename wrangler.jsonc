@@ -1,0 +1,13 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // 静的アセットのみの Worker（スクリプトなし）。vite build の出力 dist/ を配信する。
+  // ゲームは dist/games/storage/ に出力し、URL のパスがそのままアセットのパスになるようにしている
+  "name": "storage",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "./dist",
+    // /games/storage → /games/storage/ にリダイレクトして index.html を返す
+    "html_handling": "auto-trailing-slash",
+  },
+  "routes": [{ "pattern": "create.budou.farm/games/storage*", "zone_name": "budou.farm" }],
+}
