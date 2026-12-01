@@ -21,6 +21,8 @@ export class Hud {
   private full: HTMLElement;
   private held: HTMLElement;
   private ordersKey = '';
+  /** 直前に描画した GameState。ゲームが作り直されたら（id が 1 から振り直されるので）キャッシュを捨てる */
+  private lastState: GameState | null = null;
   private heldKey = '';
   private pull: { id: number; y0: number } | null = null;
 
@@ -67,6 +69,10 @@ export class Hud {
     this.sales.textContent = yen(s.sales);
     this.money.textContent = yen(s.money);
 
+    if (s !== this.lastState) {
+      this.lastState = s;
+      this.ordersKey = '';
+    }
     const key = s.orders.map((o) => o.id).join(',');
     if (key !== this.ordersKey) {
       this.ordersKey = key;
