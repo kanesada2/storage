@@ -105,6 +105,32 @@ export class Cylinder<S> {
     });
   }
 
+  /**
+   * パネル内の要素の位置に波紋を出す（リプレイのタップ表示用）。
+   * 中身は再描画で差し替わるので、パネル本体の ::after に位置を渡して描く。
+   */
+  markTap(index: number, selector: string) {
+    const panel = this.panels[index];
+    const target = panel.querySelector<HTMLElement>(selector);
+    let x = panel.clientWidth / 2;
+    let y = panel.clientHeight / 2;
+    if (target) {
+      x = target.offsetWidth / 2;
+      y = target.offsetHeight / 2;
+      let el: HTMLElement | null = target;
+      while (el && el !== panel) {
+        x += el.offsetLeft;
+        y += el.offsetTop;
+        el = el.offsetParent as HTMLElement | null;
+      }
+    }
+    panel.style.setProperty('--tap-x', `${x}px`);
+    panel.style.setProperty('--tap-y', `${y}px`);
+    panel.classList.remove('tap-mark');
+    void panel.offsetWidth; // アニメーションを最初から再生する
+    panel.classList.add('tap-mark');
+  }
+
   private applyYaw() {
     this.scene.style.transform = `translateZ(${this.radius}px) rotateY(${this.yaw}deg)`;
     const hide = this.opts.hideAngle ?? 67.5;

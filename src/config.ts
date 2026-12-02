@@ -76,6 +76,22 @@ export const CONFIG = {
     hideAngle: 67.5,
   },
 
+  /** シミュレーションの固定ステップ（秒）。リプレイの決定性のため実時間に関係なくこの刻みで進める */
+  simStep: 1 / 60,
+
+  replay: {
+    /** 視点の回転速度（°/秒）。回転時間 = minTurnTime + 回転角 / turnSpeed */
+    turnSpeed: 360,
+    /** 視点の回転にかける最短時間（秒） */
+    minTurnTime: 0.2,
+    /** タップの何秒前にパネルへ到着させるか */
+    arriveLead: 0.15,
+    /** 選べる再生速度 */
+    speeds: [1, 2, 4],
+    /** タップ位置の表示時間（ms） */
+    tapMarkDuration: 450,
+  },
+
   audio: {
     masterVolume: 0.5,
     /** 後ろ（真後ろ=180°）の画面の音のローパス周波数（Hz） */

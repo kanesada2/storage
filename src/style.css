@@ -459,3 +459,58 @@ button { font: inherit; color: inherit; touch-action: manipulation; }
 .side { display: flex; gap: 14px; align-items: center; }
 .side figure { flex: none; width: 38%; }
 .side > div { flex: 1; min-width: 0; }
+
+/* ---------- リプレイ ---------- */
+#replay-bar {
+  display: none;
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: env(safe-area-inset-bottom);
+  z-index: 20;
+  height: 72px;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px;
+  background: #1a1c22;
+  border-top: 1px solid var(--line);
+}
+.replaying #replay-bar { display: flex; }
+.replaying #clutch { visibility: hidden; }
+.replaying .rot { display: none; }
+.replay-track { position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--line); }
+.replay-track i { display: block; height: 100%; width: 0; background: var(--accent); }
+.replay-label { color: #ff5a5a; font-weight: 800; font-size: 13px; letter-spacing: 0.08em; }
+.replay-label i { font-style: normal; animation: rec-blink 1s steps(2) infinite; }
+@keyframes rec-blink { 50% { opacity: 0; } }
+#replay-bar .speeds { display: flex; gap: 6px; margin-left: auto; }
+#replay-bar button {
+  padding: 8px 12px;
+  border: 1.5px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+#replay-bar button.on { background: var(--accent); border-color: var(--accent); color: #1b1b1b; }
+#replay-exit { margin-left: 4px; }
+
+.cyl-panel.tap-mark::after {
+  content: '';
+  position: absolute;
+  left: var(--tap-x);
+  top: var(--tap-y);
+  width: 64px;
+  height: 64px;
+  margin: -32px 0 0 -32px;
+  border-radius: 50%;
+  border: 4px solid var(--accent);
+  background: rgba(255, 176, 32, 0.3);
+  pointer-events: none;
+  animation: tap-ripple var(--tap-dur, 450ms) ease-out forwards;
+}
+@keyframes tap-ripple {
+  from { transform: scale(0.4); opacity: 1; }
+  to { transform: scale(1.4); opacity: 0; }
+}

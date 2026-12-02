@@ -28,6 +28,12 @@
 
       <div id="held"></div>
       <div id="clutch">クラッチ</div>
+      <div id="replay-bar">
+        <div class="replay-track"><i id="replay-progress"></i></div>
+        <span class="replay-label"><i>●</i> REPLAY</span>
+        <span class="speeds"></span>
+        <button id="replay-exit">終了</button>
+      </div>
 
       <section id="title" class="overlay">
         <h1>STORAGE</h1>
@@ -57,6 +63,7 @@
           <dt>ハイスコア</dt><dd id="res-high"></dd>
         </dl>
         <button id="retry">もう一度</button>
+        <button id="open-replay" class="btn-sub">リプレイを見る</button>
       </section>
     </div>
     <script type="module" src="/src/main.ts"></script>

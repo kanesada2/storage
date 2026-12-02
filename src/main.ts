@@ -1,7 +1,8 @@
 import './style.css';
 import { Sfx } from './audio/sfx';
-import { CONFIG } from './config';
-import { createGame, drainEvents, levelUp, tap, tick } from './game/game';
+import { CONFIG, PANEL_COUNT, PANEL_STEP } from './config';
+import { drainEvents } from './game/game';
+import { type ReplayAction, type ReplayData, Session, buildViewPath, encodeAction, yawAt } from './game/replay';
 import type { GameEvent, GameState } from './game/types';
 import { bindClutch, bindPcControls } from './input/controls';
 import { startGyro } from './input/gyro';
@@ -14,6 +15,7 @@ import { createPanelDefs } from './view/panels';
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector<T>(sel)!;
 const app = $('#app');
+app.style.setProperty('--tap-dur', `${CONFIG.replay.tapMarkDuration}ms`);
 
 // --- ハイスコア（localStorage は失敗しても動くように） ---
 function loadHighScore(): number {
@@ -32,8 +34,12 @@ function saveHighScore(v: number) {
 }
 
 // --- 構成要素 ---
-let state: GameState = createGame();
+const newSeed = () => Math.floor(Math.random() * 2 ** 32);
+let session = new Session(newSeed());
+let state: GameState = session.state;
 let running = false;
+/** 直前のゲームの記録（結果画面からリプレイする） */
+let lastReplay: ReplayData | null = null;
 const vc = new ViewController();
 const sfx = new Sfx();
 const hud = new Hud(app);
@@ -44,9 +50,7 @@ const cylinder = new Cylinder<GameState>($('#stage'), createPanelDefs(), {
   hideAngle: CONFIG.view.hideAngle,
   canTap: () => running && !pc.wasDrag(),
   onAction(panel, action, el) {
-    if (action === 'levelup') levelUp(state, panel);
-    else if (action === 'slot') tap(state, panel, Number(el.dataset.slot));
-    else tap(state, panel);
+    session.act(panel, encodeAction(action, Number(el.dataset.slot)));
   },
 });
 
@@ -70,13 +74,15 @@ function frame(now: number) {
   const dtMs = Math.min(100, now - last);
   last = now;
 
-  if (running) tick(state, dtMs / 1000);
+  if (running) session.advance(dtMs / 1000);
+  vc.update(dtMs);
+  let yaw = vc.yaw;
+  if (replay) yaw = updateReplay(dtMs);
   for (const e of drainEvents(state)) playEvent(e);
 
-  vc.update(dtMs);
-  cylinder.setYaw(vc.yaw);
-  cylinder.setActive(vc.activePanel);
-  sfx.setListenerYaw(vc.yaw);
+  cylinder.setYaw(yaw);
+  cylinder.setActive(panelAt(yaw));
+  sfx.setListenerYaw(yaw);
   cylinder.render(state);
   hud.render(state);
 
@@ -85,13 +91,80 @@ function frame(now: number) {
 }
 requestAnimationFrame(frame);
 
+const panelAt = (yaw: number) => {
+  const i = Math.round(yaw / PANEL_STEP);
+  return ((i % PANEL_COUNT) + PANEL_COUNT) % PANEL_COUNT;
+};
+
+// --- リプレイ ---
+const replayBar = $('#replay-bar');
+const replayProgress = $('#replay-progress');
+let replay: { path: ReturnType<typeof buildViewPath>; speed: number; endAt: number | null } | null = null;
+
+const tapSelector = (code: number) =>
+  code === -1 ? '[data-action="levelup"]' : code > 0 ? `[data-slot="${code - 1}"]` : '[data-action="tap"]';
+
+function startReplay() {
+  if (!lastReplay) return;
+  session = Session.replay(lastReplay);
+  state = session.state;
+  drainEvents(state);
+  replay = { path: buildViewPath(lastReplay.actions), speed: CONFIG.replay.speeds[0], endAt: null };
+  setReplaySpeed(replay.speed);
+  app.classList.add('replaying');
+  result.classList.add('hidden');
+}
+
+function updateReplay(dtMs: number): number {
+  const r = replay!;
+  const applied: ReplayAction[] = session.advance((dtMs / 1000) * r.speed);
+  // 波紋は再描画前（タップした瞬間の配置）の要素の位置に出す
+  for (const [, panel, code] of applied) cylinder.markTap(panel, tapSelector(code));
+  replayProgress.style.width = `${Math.min(1, session.time / CONFIG.gameDuration) * 100}%`;
+  if (state.over) {
+    r.endAt ??= performance.now();
+    if (performance.now() - r.endAt > 1200) stopReplay();
+  }
+  return yawAt(r.path, session.time);
+}
+
+function setReplaySpeed(speed: number) {
+  if (replay) replay.speed = speed;
+  replayBar.querySelectorAll<HTMLElement>('[data-speed]').forEach((b) => {
+    b.classList.toggle('on', Number(b.dataset.speed) === speed);
+  });
+}
+
+function stopReplay() {
+  replay = null;
+  app.classList.remove('replaying');
+  result.classList.remove('hidden');
+}
+
+replayBar.querySelector('.speeds')!.innerHTML = CONFIG.replay.speeds
+  .map((v) => `<button data-speed="${v}">×${v}</button>`)
+  .join('');
+replayBar.addEventListener('click', (e) => {
+  const b = (e.target as HTMLElement).closest<HTMLElement>('button');
+  if (!b) return;
+  if (b.dataset.speed) setReplaySpeed(Number(b.dataset.speed));
+  else if (b.id === 'replay-exit') stopReplay();
+});
+$('#open-replay').addEventListener('click', () => {
+  sfx.init();
+  startReplay();
+});
+
 // --- 画面遷移 ---
 const title = $('#title');
 const result = $('#result');
 $('#title-high').textContent = yen(loadHighScore());
 
 function startGame() {
-  state = createGame();
+  replay = null;
+  app.classList.remove('replaying');
+  session = new Session(newSeed());
+  state = session.state;
   drainEvents(state);
   vc.reset();
   running = true;
@@ -129,6 +202,7 @@ $('#retry').addEventListener('click', () => {
 
 function showResult() {
   running = false;
+  lastReplay = session.data;
   const high = Math.max(loadHighScore(), state.sales);
   const isNew = state.sales > 0 && state.sales >= high && state.sales > loadHighScore();
   saveHighScore(high);
