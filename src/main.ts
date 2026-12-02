@@ -2,7 +2,7 @@ import './style.css';
 import { Sfx } from './audio/sfx';
 import { CONFIG, PANEL_COUNT, PANEL_STEP } from './config';
 import { drainEvents } from './game/game';
-import { type ReplayAction, type ReplayData, Session, buildViewPath, encodeAction, yawAt } from './game/replay';
+import { type ReplayAction, type ReplayData, Session, buildViewPath, decodeReplay, encodeAction, encodeReplay, yawAt } from './game/replay';
 import type { GameEvent, GameState } from './game/types';
 import { bindClutch, bindPcControls } from './input/controls';
 import { startGyro } from './input/gyro';
@@ -99,20 +99,25 @@ const panelAt = (yaw: number) => {
 // --- リプレイ ---
 const replayBar = $('#replay-bar');
 const replayProgress = $('#replay-progress');
-let replay: { path: ReturnType<typeof buildViewPath>; speed: number; endAt: number | null } | null = null;
+let replay: {
+  path: ReturnType<typeof buildViewPath>;
+  speed: number;
+  endAt: number | null;
+  /** 再生終了で戻る画面 */
+  back: HTMLElement;
+} | null = null;
 
 const tapSelector = (code: number) =>
   code === -1 ? '[data-action="levelup"]' : code > 0 ? `[data-slot="${code - 1}"]` : '[data-action="tap"]';
 
-function startReplay() {
-  if (!lastReplay) return;
-  session = Session.replay(lastReplay);
+function startReplay(data: ReplayData, back: HTMLElement) {
+  session = Session.replay(data);
   state = session.state;
   drainEvents(state);
-  replay = { path: buildViewPath(lastReplay.actions), speed: CONFIG.replay.speeds[0], endAt: null };
+  replay = { path: buildViewPath(data.actions), speed: CONFIG.replay.speeds[0], endAt: null, back };
   setReplaySpeed(replay.speed);
   app.classList.add('replaying');
-  result.classList.add('hidden');
+  back.classList.add('hidden');
 }
 
 function updateReplay(dtMs: number): number {
@@ -136,9 +141,10 @@ function setReplaySpeed(speed: number) {
 }
 
 function stopReplay() {
+  const back = replay?.back;
   replay = null;
   app.classList.remove('replaying');
-  result.classList.remove('hidden');
+  back?.classList.remove('hidden');
 }
 
 replayBar.querySelector('.speeds')!.innerHTML = CONFIG.replay.speeds
@@ -151,9 +157,54 @@ replayBar.addEventListener('click', (e) => {
   else if (b.id === 'replay-exit') stopReplay();
 });
 $('#open-replay').addEventListener('click', () => {
+  if (!lastReplay) return;
   sfx.init();
-  startReplay();
+  startReplay(lastReplay, result);
 });
+
+// --- URL での共有（#r=… にリプレイを埋め込む） ---
+const shareUrlFor = (data: ReplayData) => `${location.origin}${location.pathname}#r=${encodeReplay(data)}`;
+const shareBtn = $<HTMLButtonElement>('#share-replay');
+const shareUrl = $<HTMLInputElement>('#share-url');
+
+async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+shareBtn.addEventListener('click', () => {
+  if (!lastReplay) return;
+  const url = shareUrlFor(lastReplay);
+  // コピーできなくても手で選べるように、URL は必ず表示する
+  shareUrl.value = url;
+  shareUrl.classList.remove('hidden');
+  shareUrl.select();
+  void copyText(url).then((ok) => {
+    shareBtn.textContent = ok ? 'コピーしました' : 'URLを長押ししてコピー';
+    setTimeout(() => (shareBtn.textContent = '共有URLを取得'), 2000);
+  });
+});
+shareUrl.addEventListener('focus', () => shareUrl.select());
+
+const sharedText = new URLSearchParams(location.hash.slice(1)).get('r');
+const shared = sharedText ? decodeReplay(sharedText) : null;
+if (sharedText) {
+  const btn = $<HTMLButtonElement>('#title-replay');
+  btn.classList.remove('hidden');
+  if (shared) {
+    btn.addEventListener('click', () => {
+      sfx.init();
+      startReplay(shared, $('#title'));
+    });
+  } else {
+    btn.disabled = true;
+    btn.textContent = 'リプレイを読み込めませんでした';
+  }
+}
 
 // --- 画面遷移 ---
 const title = $('#title');
@@ -203,6 +254,7 @@ $('#retry').addEventListener('click', () => {
 function showResult() {
   running = false;
   lastReplay = session.data;
+  shareUrl.classList.add('hidden');
   const high = Math.max(loadHighScore(), state.sales);
   const isNew = state.sales > 0 && state.sales >= high && state.sales > loadHighScore();
   saveHighScore(high);

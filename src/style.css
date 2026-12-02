@@ -514,3 +514,18 @@ button { font: inherit; color: inherit; touch-action: manipulation; }
   from { transform: scale(0.4); opacity: 1; }
   to { transform: scale(1.4); opacity: 0; }
 }
+
+.overlay button.hidden, #share-url.hidden { display: none; }
+#share-url {
+  width: 100%;
+  max-width: 360px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #1c1f27;
+  color: var(--hud-ink);
+  font: inherit;
+  font-size: 12px;
+  -webkit-user-select: text;
+  user-select: text;
+}

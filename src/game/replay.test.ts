@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { CONFIG } from '../config';
-import { type ReplayAction, Session, buildViewPath, encodeAction, seededRng, yawAt } from './replay';
+import { REPLAY_FORMAT, type ReplayAction, Session, buildViewPath, decodeReplay, encodeAction, encodeReplay, seededRng, yawAt } from './replay';
 import { PANEL } from './types';
 
 const original = { ...CONFIG.replay, simStep: CONFIG.simStep };
@@ -126,5 +126,28 @@ describe('リプレイの視点補間', () => {
       const yaw = yawAt(path, step * CONFIG.simStep);
       expect((((yaw / 45) % 8) + 8) % 8).toBeCloseTo(panel);
     }
+  });
+});
+
+describe('URL 共有用の文字列化', () => {
+  it('文字列にして戻すと同じ記録になり、URL に使える文字だけで構成される', () => {
+    const played = playRandom(4294967295, 5);
+    const text = encodeReplay(played.data);
+    expect(text).toMatch(/^[A-Za-z0-9_-]+$/);
+    expect(decodeReplay(text)).toEqual(played.data);
+  });
+
+  it('1操作あたり数文字に収まる', () => {
+    const actions: ReplayAction[] = Array.from({ length: 600 }, (_, i) => [i * 30, i % 8, (i % 6) - 1]);
+    expect(encodeReplay({ seed: 1, actions }).length).toBeLessThan(600 * 4);
+  });
+
+  it('壊れた文字列や版違いは null', () => {
+    expect(decodeReplay('!!!')).toBeNull();
+    expect(decodeReplay('')).toBeNull();
+    const ok = encodeReplay({ seed: 9, actions: [[3, 2, 0]] });
+    expect(decodeReplay(ok.slice(0, -2))).toBeNull();
+    const other = btoa(String.fromCharCode(REPLAY_FORMAT + 1, 0, 0, 0, 0)).replace(/=+$/, '');
+    expect(decodeReplay(other)).toBeNull();
   });
 });

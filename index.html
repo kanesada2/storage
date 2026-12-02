@@ -41,6 +41,7 @@
         <p class="hint">スマホを持ってその場で回ると視点が回ります。<br />下端の帯を押している間は視点が止まります（持ち直し用）。</p>
         <button id="start">開始</button>
         <button id="open-help" class="btn-sub">あそびかた</button>
+        <button id="title-replay" class="btn-sub hidden">共有されたリプレイを見る</button>
         <p class="high">ハイスコア <b id="title-high">¥0</b></p>
       </section>
 
@@ -64,6 +65,8 @@
         </dl>
         <button id="retry">もう一度</button>
         <button id="open-replay" class="btn-sub">リプレイを見る</button>
+        <button id="share-replay" class="btn-sub">共有URLを取得</button>
+        <input id="share-url" class="hidden" readonly aria-label="共有URL" />
       </section>
     </div>
     <script type="module" src="/src/main.ts"></script>

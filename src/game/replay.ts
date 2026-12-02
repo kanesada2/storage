@@ -153,3 +153,67 @@ export function yawAt(segs: ViewSegment[], t: number): number {
   }
   return yaw;
 }
+
+// ---------- URL 共有用の文字列化 ----------
+
+/** 形式の版。シミュレーションの規則や設定値を変えて古い記録が再現できなくなったら上げる */
+export const REPLAY_FORMAT = 1;
+
+/**
+ * バイト列: [版, シード(4バイト), 操作...]
+ * 操作 = ステップ差分（LEB128 の可変長整数） + 1バイト（下位3ビット: パネル, 上位: 操作コード+1）
+ * これを base64url にする。1操作あたり 2〜3 バイト。
+ */
+export function encodeReplay(data: ReplayData): string {
+  const bytes: number[] = [REPLAY_FORMAT];
+  const seed = data.seed >>> 0;
+  bytes.push(seed & 0xff, (seed >>> 8) & 0xff, (seed >>> 16) & 0xff, (seed >>> 24) & 0xff);
+  let prev = 0;
+  for (const [step, panel, code] of data.actions) {
+    let d = step - prev;
+    prev = step;
+    while (d >= 0x80) {
+      bytes.push((d & 0x7f) | 0x80);
+      d >>>= 7;
+    }
+    bytes.push(d);
+    bytes.push(panel | ((code + 1) << 3));
+  }
+  let bin = '';
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+/** 壊れた文字列や版違いは null */
+export function decodeReplay(text: string): ReplayData | null {
+  let bin: string;
+  try {
+    bin = atob(text.replace(/-/g, '+').replace(/_/g, '/'));
+  } catch {
+    return null;
+  }
+  const b = Array.from(bin, (c) => c.charCodeAt(0));
+  if (b.length < 5 || b[0] !== REPLAY_FORMAT) return null;
+  const seed = (b[1] | (b[2] << 8) | (b[3] << 16) | (b[4] << 24)) >>> 0;
+  const actions: ReplayAction[] = [];
+  let i = 5;
+  let step = 0;
+  while (i < b.length) {
+    let d = 0;
+    let shift = 0;
+    for (;;) {
+      if (i >= b.length || shift > 28) return null;
+      const x = b[i++];
+      d += (x & 0x7f) * 2 ** shift;
+      shift += 7;
+      if (x < 0x80) break;
+    }
+    if (i >= b.length) return null;
+    const pc = b[i++];
+    const code = (pc >> 3) - 1;
+    if (code > CONFIG.warehouseSlots[CONFIG.warehouseSlots.length - 1]) return null;
+    step += d;
+    actions.push([step, pc & 7, code]);
+  }
+  return { seed, actions };
+}
