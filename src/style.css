@@ -312,6 +312,7 @@ button { font: inherit; color: inherit; touch-action: manipulation; }
 }
 .overlay button:disabled { opacity: 0.6; }
 .overlay .high { color: var(--muted); }
+#title-replay:not(.btn-sub) { padding: 16px 32px; white-space: nowrap; }
 .overlay dl { display: grid; grid-template-columns: auto auto; gap: 10px 24px; font-size: 18px; margin: 0; }
 .overlay dt { color: var(--muted); text-align: right; }
 .overlay dd { margin: 0; font-weight: 800; text-align: left; font-variant-numeric: tabular-nums; }

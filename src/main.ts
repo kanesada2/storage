@@ -242,7 +242,12 @@ const shared = sharedText ? decodeReplay(sharedText) : null;
 if (sharedText) {
   const btn = $<HTMLButtonElement>('#title-replay');
   btn.classList.remove('hidden');
+  // リプレイを見に来た人向けに、開始ボタンより上に出す
+  $('#start').before(btn);
   if (shared) {
+    // 主ボタンはリプレイ、開始は控えめに
+    btn.classList.remove('btn-sub');
+    $('#start').classList.add('btn-sub');
     btn.addEventListener('click', () => {
       sfx.init();
       startReplay(shared, $('#title'));
