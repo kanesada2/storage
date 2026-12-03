@@ -1,5 +1,5 @@
 import { CONFIG, PANEL_STEP } from '../config';
-import { createGame, levelUp, tap, tick } from './game';
+import { createGame, drainEvents, levelUp, tap, tick } from './game';
 import type { GameState } from './types';
 
 /**
@@ -96,6 +96,37 @@ export class Session {
     }
     return out;
   }
+}
+
+// ---------- タイムライン ----------
+
+/** 成功したレベルアップ: time 秒に panel が level になった */
+export interface UpgradeMark {
+  time: number;
+  panel: number;
+  level: number;
+}
+
+/**
+ * 記録を最後まで再シミュレーションして、成功したレベルアップだけを時刻順に返す。
+ * お金が足りずに拒否された操作は含めない。
+ */
+export function upgradeHistory(data: ReplayData): UpgradeMark[] {
+  const s = createGame(seededRng(data.seed));
+  const out: UpgradeMark[] = [];
+  let step = 0;
+  for (const [at, panel, code] of data.actions) {
+    while (step < at && !s.over) {
+      tick(s, CONFIG.simStep);
+      drainEvents(s);
+      step++;
+    }
+    if (s.over) break;
+    const before = s.levels[panel];
+    applyAction(s, panel, code);
+    if (s.levels[panel] > before) out.push({ time: at * CONFIG.simStep, panel, level: s.levels[panel] });
+  }
+  return out;
 }
 
 // ---------- 視点の補間 ----------

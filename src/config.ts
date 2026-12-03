@@ -90,6 +90,10 @@ export const CONFIG = {
     speeds: [1, 2, 4],
     /** タップ位置の表示時間（ms） */
     tapMarkDuration: 450,
+    /** タイムラインの目印をタップで拾う距離（px） */
+    markHitRadius: 14,
+    /** 目印の吹き出しの表示時間（ms） */
+    tipDuration: 3000,
   },
 
   audio: {

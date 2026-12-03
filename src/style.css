@@ -469,8 +469,7 @@ button { font: inherit; color: inherit; touch-action: manipulation; }
   bottom: env(safe-area-inset-bottom);
   z-index: 20;
   height: 72px;
-  align-items: center;
-  gap: 10px;
+  flex-direction: column;
   padding: 0 12px;
   background: #1a1c22;
   border-top: 1px solid var(--line);
@@ -478,14 +477,70 @@ button { font: inherit; color: inherit; touch-action: manipulation; }
 .replaying #replay-bar { display: flex; }
 .replaying #clutch { visibility: hidden; }
 .replaying .rot { display: none; }
-.replay-track { position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--line); }
+
+/* タイムライン: 細い進捗バーの上にアップグレードの目印を立てる。タップしやすいよう高さを取る */
+#replay-timeline { position: relative; flex: none; height: 26px; cursor: pointer; }
+.replay-track {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 6px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--line);
+  overflow: hidden;
+}
 .replay-track i { display: block; height: 100%; width: 0; background: var(--accent); }
+#replay-marks { position: absolute; inset: 0; pointer-events: none; }
+#replay-marks i {
+  position: absolute;
+  bottom: 6px;
+  width: 2px;
+  height: 13px;
+  margin-left: -1px;
+  background: var(--mark, var(--hud-ink));
+  opacity: 0.35;
+}
+/* 先端のひし形 */
+#replay-marks i::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 1px;
+  background: inherit;
+  box-shadow: 0 0 0 1.5px #1a1c22;
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+#replay-marks i.past { opacity: 1; }
+#replay-tip {
+  position: absolute;
+  bottom: 30px;
+  left: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #262a33;
+  color: var(--hud-ink);
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+}
+#replay-tip.hidden { display: none; }
+#replay-tip span { color: var(--muted); font-variant-numeric: tabular-nums; }
+#replay-tip b { color: var(--accent); }
+
+.replay-row { display: flex; flex: 1; align-items: center; gap: 8px; }
 .replay-label { color: #ff5a5a; font-weight: 800; font-size: 13px; letter-spacing: 0.08em; }
 .replay-label i { font-style: normal; animation: rec-blink 1s steps(2) infinite; }
 @keyframes rec-blink { 50% { opacity: 0; } }
-#replay-bar .speeds { display: flex; gap: 6px; margin-left: auto; }
+#replay-time { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
 #replay-bar button {
-  padding: 8px 12px;
+  padding: 6px 12px;
   border: 1.5px solid var(--line);
   border-radius: 999px;
   background: transparent;
@@ -493,8 +548,7 @@ button { font: inherit; color: inherit; touch-action: manipulation; }
   font-weight: 700;
   cursor: pointer;
 }
-#replay-bar button.on { background: var(--accent); border-color: var(--accent); color: #1b1b1b; }
-#replay-exit { margin-left: 4px; }
+#replay-speed { margin-left: auto; min-width: 52px; color: var(--accent); border-color: var(--accent) !important; }
 
 .cyl-panel.tap-mark::after {
   content: '';

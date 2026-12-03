@@ -29,10 +29,17 @@
       <div id="held"></div>
       <div id="clutch">クラッチ</div>
       <div id="replay-bar">
-        <div class="replay-track"><i id="replay-progress"></i></div>
-        <span class="replay-label"><i>●</i> REPLAY</span>
-        <span class="speeds"></span>
-        <button id="replay-exit">終了</button>
+        <div id="replay-timeline">
+          <div class="replay-track"><i id="replay-progress"></i></div>
+          <div id="replay-marks"></div>
+          <div id="replay-tip" class="hidden"></div>
+        </div>
+        <div class="replay-row">
+          <span class="replay-label"><i>●</i> REPLAY</span>
+          <span id="replay-time"></span>
+          <button id="replay-speed" aria-label="再生速度"></button>
+          <button id="replay-exit">終了</button>
+        </div>
       </div>
 
       <section id="title" class="overlay">

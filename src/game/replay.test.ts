@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { CONFIG } from '../config';
-import { REPLAY_FORMAT, type ReplayAction, Session, buildViewPath, decodeReplay, encodeAction, encodeReplay, seededRng, yawAt } from './replay';
+import { REPLAY_FORMAT, type ReplayAction, Session, buildViewPath, decodeReplay, encodeAction, encodeReplay, seededRng, upgradeHistory, yawAt } from './replay';
 import { PANEL } from './types';
 
-const original = { ...CONFIG.replay, simStep: CONFIG.simStep };
+const original = { ...CONFIG.replay, simStep: CONFIG.simStep, levelUpCost: CONFIG.levelUpCost };
 beforeEach(() => {
   // 調整値はテスト内で固定し、規則だけを確かめる
   CONFIG.simStep = 1 / 60;
@@ -11,6 +11,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   CONFIG.simStep = original.simStep;
+  CONFIG.levelUpCost = original.levelUpCost;
   Object.assign(CONFIG.replay, original);
 });
 
@@ -149,5 +150,40 @@ describe('URL 共有用の文字列化', () => {
     expect(decodeReplay(ok.slice(0, -2))).toBeNull();
     const other = btoa(String.fromCharCode(REPLAY_FORMAT + 1, 0, 0, 0, 0)).replace(/=+$/, '');
     expect(decodeReplay(other)).toBeNull();
+  });
+});
+
+describe('タイムラインのアップグレード履歴', () => {
+  it('成功したレベルアップだけを、時刻・パネル・上がった後のレベルで返す', () => {
+    CONFIG.levelUpCost = [0, 0, 0];
+    const s = new Session(5);
+    const r = seededRng(9);
+    const expected: { time: number; panel: number; level: number }[] = [];
+    while (!s.state.over) {
+      s.advance(0.005 + r() * 0.05);
+      if (r() < 0.05) {
+        const panel = Math.floor(r() * 8);
+        const before = s.state.levels[panel];
+        s.act(panel, encodeAction('levelup'));
+        if (s.state.levels[panel] > before) expected.push({ time: s.time, panel, level: s.state.levels[panel] });
+      }
+    }
+    // 最大レベルで拒否された操作も記録には残っている
+    expect(s.data.actions.length).toBeGreaterThan(expected.length);
+    expect(expected.length).toBeGreaterThan(0);
+    expect(upgradeHistory(s.data)).toEqual(expected);
+  });
+
+  it('お金が足りずに拒否されたレベルアップは含めない', () => {
+    CONFIG.levelUpCost = [300, 600, 1000];
+    const data = { seed: 1, actions: [[10, PANEL.BOX, encodeAction('levelup')]] as ReplayAction[] };
+    expect(upgradeHistory(data)).toEqual([]);
+  });
+
+  it('ゲーム終了後の操作は含めない', () => {
+    CONFIG.levelUpCost = [0, 0, 0];
+    const end = Math.ceil(CONFIG.gameDuration / CONFIG.simStep) + 10;
+    const data = { seed: 1, actions: [[end, PANEL.BOX, encodeAction('levelup')]] as ReplayAction[] };
+    expect(upgradeHistory(data)).toEqual([]);
   });
 });

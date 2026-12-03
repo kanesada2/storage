@@ -4,6 +4,25 @@ import { type GameState, PANEL, panelMaterial } from '../game/types';
 import type { PanelDef } from './cylinder';
 import { boxIcon, itemIcon, itemName, thingIcon, yen } from './items';
 
+const FIXED_NAMES: Record<number, string> = {
+  [PANEL.BOX]: '箱',
+  [PANEL.PROCESSOR]: '加工所',
+  [PANEL.WAREHOUSE]: '倉庫',
+  [PANEL.SHIPPING]: '発送所',
+};
+
+/** パネルの表示名 */
+export function panelName(panel: number): string {
+  const mat = panelMaterial(panel);
+  return mat !== null ? CONFIG.materials[mat].name : FIXED_NAMES[panel];
+}
+
+/** パネルの代表色（素材は素材色、それ以外は null） */
+export function panelColor(panel: number): string | null {
+  const mat = panelMaterial(panel);
+  return mat !== null ? CONFIG.materials[mat].color : null;
+}
+
 function header(title: string, s: GameState, panel: number): string {
   return `<div class="p-head"><span class="p-title">${title}</span><span class="p-lv">Lv${s.levels[panel]}</span></div>`;
 }
@@ -37,7 +56,7 @@ function materialPanel(panel: number): PanelDef<GameState> {
       const body = m.ready
         ? `<div class="p-status ready">収穫可</div>`
         : timerHtml('育成中');
-      return `${header(def.name, s, panel)}
+      return `${header(panelName(panel), s, panel)}
         <button class="p-main ${m.ready ? 'is-ready' : 'is-wait'}" data-action="tap">
           <div class="p-visual">${itemIcon({ kind: 'raw', mat }, 'lg')}</div>
           ${body}${req}
@@ -63,7 +82,7 @@ const processorPanel: PanelDef<GameState> = {
       visual = itemIcon({ kind: 'proc', mat: p.mat }, 'lg');
       body = `<div class="p-status ready">完成: ${itemName({ kind: 'proc', mat: p.mat })}</div>`;
     }
-    return `${header('加工所', s, PANEL.PROCESSOR)}
+    return `${header(panelName(PANEL.PROCESSOR), s, PANEL.PROCESSOR)}
       <button class="p-main ${p.state === 'done' ? 'is-ready' : ''}" data-action="tap">
         <div class="p-visual">${visual}</div>${body}
       </button>${levelButton(s, PANEL.PROCESSOR)}`;
@@ -77,7 +96,7 @@ const boxPanel: PanelDef<GameState> = {
   key: 'box',
   render(s) {
     const b = s.boxStation;
-    return `${header('箱', s, PANEL.BOX)}
+    return `${header(panelName(PANEL.BOX), s, PANEL.BOX)}
       <button class="p-main ${b.ready ? 'is-ready' : 'is-wait'}" data-action="tap">
         <div class="p-visual">${boxIcon([], 'lg')}</div>
         ${b.ready ? '<div class="p-status ready">準備完了</div>' : timerHtml('準備中')}
@@ -98,7 +117,7 @@ const warehousePanel: PanelDef<GameState> = {
         return `<button class="wh-slot" data-action="slot" data-slot="${i}">${c ? thingIcon(c, 'md') : '<span class="slot-empty">空き</span>'}</button>`;
       })
       .join('');
-    return `${header('倉庫', s, PANEL.WAREHOUSE)}<div class="wh-grid">${slots}</div>${levelButton(s, PANEL.WAREHOUSE)}`;
+    return `${header(panelName(PANEL.WAREHOUSE), s, PANEL.WAREHOUSE)}<div class="wh-grid">${slots}</div>${levelButton(s, PANEL.WAREHOUSE)}`;
   },
 };
 
@@ -106,7 +125,7 @@ const shippingPanel: PanelDef<GameState> = {
   key: 'ship',
   render(s) {
     const can = isBox(s.held) && s.held.items.length > 0;
-    return `${header('発送所', s, PANEL.SHIPPING)}
+    return `${header(panelName(PANEL.SHIPPING), s, PANEL.SHIPPING)}
       <button class="p-main ${can ? 'is-ready' : ''}" data-action="tap">
         <div class="p-visual"><span class="truck">🚚</span></div>
         <div class="p-status">${can ? 'タップで発送' : '中身入りの箱を持ってくる'}</div>

@@ -2,7 +2,7 @@ import './style.css';
 import { Sfx } from './audio/sfx';
 import { CONFIG, PANEL_COUNT, PANEL_STEP } from './config';
 import { drainEvents } from './game/game';
-import { type ReplayAction, type ReplayData, Session, buildViewPath, decodeReplay, encodeAction, encodeReplay, yawAt } from './game/replay';
+import { type ReplayAction, type ReplayData, Session, type UpgradeMark, buildViewPath, decodeReplay, encodeAction, encodeReplay, upgradeHistory, yawAt } from './game/replay';
 import type { GameEvent, GameState } from './game/types';
 import { bindClutch, bindPcControls } from './input/controls';
 import { startGyro } from './input/gyro';
@@ -11,7 +11,7 @@ import { Cylinder } from './view/cylinder';
 import { Hud } from './view/hud';
 import { yen } from './view/items';
 import { bindHelp } from './view/help';
-import { createPanelDefs } from './view/panels';
+import { createPanelDefs, panelColor, panelName } from './view/panels';
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector<T>(sel)!;
 const app = $('#app');
@@ -97,24 +97,44 @@ const panelAt = (yaw: number) => {
 };
 
 // --- リプレイ ---
-const replayBar = $('#replay-bar');
 const replayProgress = $('#replay-progress');
+const replayTimeline = $('#replay-timeline');
+const replayMarks = $('#replay-marks');
+const replayTip = $('#replay-tip');
+const replayTime = $('#replay-time');
+const replaySpeed = $<HTMLButtonElement>('#replay-speed');
 let replay: {
   path: ReturnType<typeof buildViewPath>;
   speed: number;
   endAt: number | null;
+  /** 成功したレベルアップ（タイムラインの目印） */
+  marks: UpgradeMark[];
   /** 再生終了で戻る画面 */
   back: HTMLElement;
 } | null = null;
+let tipTimer = 0;
 
 const tapSelector = (code: number) =>
   code === -1 ? '[data-action="levelup"]' : code > 0 ? `[data-slot="${code - 1}"]` : '[data-action="tap"]';
+const timeRatio = (t: number) => Math.min(1, t / CONFIG.gameDuration);
+const clock = (t: number) => {
+  const sec = Math.floor(t);
+  return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+};
 
 function startReplay(data: ReplayData, back: HTMLElement) {
   session = Session.replay(data);
   state = session.state;
   drainEvents(state);
-  replay = { path: buildViewPath(data.actions), speed: CONFIG.replay.speeds[0], endAt: null, back };
+  const marks = upgradeHistory(data);
+  replay = { path: buildViewPath(data.actions), speed: CONFIG.replay.speeds[0], endAt: null, marks, back };
+  replayMarks.innerHTML = marks
+    .map((m) => {
+      const color = panelColor(m.panel);
+      return `<i style="left:${timeRatio(m.time) * 100}%${color ? `;--mark:${color}` : ''}"></i>`;
+    })
+    .join('');
+  hideTip();
   setReplaySpeed(replay.speed);
   app.classList.add('replaying');
   back.classList.add('hidden');
@@ -125,7 +145,10 @@ function updateReplay(dtMs: number): number {
   const applied: ReplayAction[] = session.advance((dtMs / 1000) * r.speed);
   // 波紋は再描画前（タップした瞬間の配置）の要素の位置に出す
   for (const [, panel, code] of applied) cylinder.markTap(panel, tapSelector(code));
-  replayProgress.style.width = `${Math.min(1, session.time / CONFIG.gameDuration) * 100}%`;
+  replayProgress.style.width = `${timeRatio(session.time) * 100}%`;
+  replayTime.textContent = clock(session.time);
+  const els = replayMarks.children;
+  r.marks.forEach((m, i) => els[i].classList.toggle('past', m.time <= session.time));
   if (state.over) {
     r.endAt ??= performance.now();
     if (performance.now() - r.endAt > 1200) stopReplay();
@@ -135,27 +158,51 @@ function updateReplay(dtMs: number): number {
 
 function setReplaySpeed(speed: number) {
   if (replay) replay.speed = speed;
-  replayBar.querySelectorAll<HTMLElement>('[data-speed]').forEach((b) => {
-    b.classList.toggle('on', Number(b.dataset.speed) === speed);
-  });
+  replaySpeed.textContent = `×${speed}`;
+}
+
+/** 押すたびに次の速度へ（最後の次は最初に戻る） */
+function cycleReplaySpeed() {
+  if (!replay) return;
+  const list = CONFIG.replay.speeds;
+  setReplaySpeed(list[(list.indexOf(replay.speed) + 1) % list.length]);
 }
 
 function stopReplay() {
   const back = replay?.back;
   replay = null;
+  hideTip();
   app.classList.remove('replaying');
   back?.classList.remove('hidden');
 }
 
-replayBar.querySelector('.speeds')!.innerHTML = CONFIG.replay.speeds
-  .map((v) => `<button data-speed="${v}">×${v}</button>`)
-  .join('');
-replayBar.addEventListener('click', (e) => {
-  const b = (e.target as HTMLElement).closest<HTMLElement>('button');
-  if (!b) return;
-  if (b.dataset.speed) setReplaySpeed(Number(b.dataset.speed));
-  else if (b.id === 'replay-exit') stopReplay();
-});
+function hideTip() {
+  clearTimeout(tipTimer);
+  replayTip.classList.add('hidden');
+}
+
+/** タイムラインのタップ位置の近くにある目印をまとめて吹き出しに出す */
+function showMarksAt(clientX: number) {
+  if (!replay) return;
+  const rect = replayTimeline.getBoundingClientRect();
+  const near = replay.marks.filter(
+    (m) => Math.abs(rect.left + timeRatio(m.time) * rect.width - clientX) <= CONFIG.replay.markHitRadius,
+  );
+  if (near.length === 0) return hideTip();
+  replayTip.innerHTML = near
+    .map((m) => `<div><span>${clock(m.time)}</span> ${panelName(m.panel)} <b>Lv${m.level - 1}→${m.level}</b></div>`)
+    .join('');
+  replayTip.classList.remove('hidden');
+  // 吹き出しはバーからはみ出さないように寄せる
+  const x = Math.max(0, Math.min(rect.width - replayTip.offsetWidth, clientX - rect.left - replayTip.offsetWidth / 2));
+  replayTip.style.left = `${x}px`;
+  clearTimeout(tipTimer);
+  tipTimer = window.setTimeout(hideTip, CONFIG.replay.tipDuration);
+}
+
+replayTimeline.addEventListener('click', (e) => showMarksAt(e.clientX));
+replaySpeed.addEventListener('click', cycleReplaySpeed);
+$('#replay-exit').addEventListener('click', stopReplay);
 $('#open-replay').addEventListener('click', () => {
   if (!lastReplay) return;
   sfx.init();
